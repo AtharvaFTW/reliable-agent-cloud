@@ -1,4 +1,4 @@
-.PHONY: check lint types unit semgrep secrets audit mutation flaky push ready-to-push fmt up down test-integration coverage test-chaos
+.PHONY: check lint types unit semgrep secrets audit mutation flaky push not-on-main fmt up down test-integration coverage test-chaos
 
 SEMGREP := semgrep@1.190.0
 BETTERLEAKS := ghcr.io/betterleaks/betterleaks:v2.0.3@sha256:71cbc4c4a4e5778ee99f178c0ddd1cfd5c7df2619c95b159fe3514e0dab27cf3
@@ -41,12 +41,11 @@ mutation: ## Break core and runtime on purpose, and fail if no test notices
 flaky: ## Each unit test 100 times in random order, to find tests that pass by luck
 	uv run pytest --count 100 -q
 
-push: ready-to-push check ## Run the quick checks, then push this branch
+push: not-on-main secrets ## Look for secrets, then push this branch. CI does the other checks
 	git push -u origin HEAD
 
-ready-to-push:
+not-on-main:
 	@test "$$(git branch --show-current)" != main || { echo "You are on main. Create a branch first."; exit 1; }
-	@test -z "$$(git status --porcelain)" || { echo "Commit your changes first, so the checks see what you push."; exit 1; }
 
 fmt: ## Fix formatting and simple lint errors
 	uv run ruff format .

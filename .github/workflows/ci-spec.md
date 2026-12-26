@@ -11,7 +11,7 @@ The pipeline is in [ci.yml](ci.yml). The commands are in the [Makefile](../../Ma
 ```text
   change on your machine
         |
-        |  make push (starts make check first)
+        |  make push (looks for secrets first)
         v
   push or merge request
         |
@@ -51,7 +51,7 @@ The checks do not wait for each other. If one check fails, the others continue, 
 | Coverage | `make up`, then `make coverage` | Code that no test runs |
 | Flaky (night only) | `make flaky` | Tests that pass or fail by chance |
 
-`make check` starts all the checks that need no database. `make push` starts `make check` and then pushes the branch. It refuses to push from `main`, or when a change is not committed. In a public repository, CI finds a secret too late, because it is already visible.
+`make check` starts all the checks that need no database. `make push` looks for secrets and then pushes the branch. It refuses to push from `main`. Only this check is necessary before a push: CI can find all other problems later, but in a public repository a secret is visible immediately.
 
 ### Lint
 
