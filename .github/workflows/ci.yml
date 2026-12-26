@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false # one red check must not hide the others
       matrix:
-        check: [lint, types, unit, semgrep, secrets, audit, mutation]
+        check: [lint, types, unit, semgrep, workflows, secrets, audit, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
