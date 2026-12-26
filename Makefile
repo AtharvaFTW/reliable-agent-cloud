@@ -1,12 +1,14 @@
-.PHONY: check lint types unit semgrep secrets audit mutation flaky push not-on-main fmt up down test-integration coverage test-chaos
+.PHONY: check lint types unit semgrep workflows secrets audit mutation flaky push not-on-main fmt up down test-integration coverage test-chaos
 
 SEMGREP := semgrep@1.190.0
+ZIZMOR := zizmor@1.33.1
+ACTIONLINT := rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 BETTERLEAKS := ghcr.io/betterleaks/betterleaks:v2.0.3@sha256:71cbc4c4a4e5778ee99f178c0ddd1cfd5c7df2619c95b159fe3514e0dab27cf3
 SCAN_SECRETS := docker run --rm --network none -v "$(CURDIR):/repo:ro" -w /repo \
 	-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
 	$(BETTERLEAKS)
 
-check: lint types unit semgrep secrets audit mutation ## Everything that must be green before a merge
+check: lint types unit semgrep workflows secrets audit mutation ## Everything that must be green before a merge
 
 lint: ## Layout, likely bugs, and the import rules between folders
 	uv run ruff format --check .
@@ -23,6 +25,11 @@ semgrep: ## Security patterns in our code
 	uvx $(SEMGREP) scan --error --quiet --metrics=off \
 		--config p/python --config p/security-audit \
 		--config p/github-actions --config p/docker-compose .
+
+# "auditor" also reports unsafe settings that someone wrote on purpose. "medium" leaves out style remarks.
+workflows: ## Broken or unsafe settings in the GitHub workflow files
+	docker run --rm --network none -v "$(CURDIR):/repo:ro" -w /repo $(ACTIONLINT) -no-color
+	uvx $(ZIZMOR) --offline --no-progress --strict-collection --persona auditor --min-severity medium .github
 
 secrets: ## Passwords and keys, in the full history and in files not committed yet
 	$(SCAN_SECRETS) git . --redact --no-banner

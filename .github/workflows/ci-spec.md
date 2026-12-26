@@ -2,7 +2,7 @@
 
 ## TL;DR
 
-CI (continuous integration) examines each change on a clean machine. Nine checks operate at the same time, and each one finds a different type of problem. One more check operates only at night. You can start the same checks locally with `make`.
+CI (continuous integration) examines each change on a clean machine. Ten checks operate at the same time, and each one finds a different type of problem. One more check operates only at night. You can start the same checks locally with `make`.
 
 The pipeline is in [ci.yml](ci.yml). The commands are in the [Makefile](../../Makefile). The release bot is in [release.yml](release.yml).
 
@@ -17,8 +17,8 @@ The pipeline is in [ci.yml](ci.yml). The commands are in the [Makefile](../../Ma
         |
         v
   +-----------------------------------------------------------+
-  | code only:      lint | types | unit | semgrep | secrets    |
-  |                 audit | mutation                           |
+  | code only:      lint | types | unit | semgrep | workflows  |
+  |                 secrets | audit | mutation                 |
   | with Postgres:  test-integration | coverage                |
   +-----------------------------------------------------------+
         |
@@ -49,6 +49,7 @@ The last job, `all passed`, waits for all of them and gives one result. GitHub n
 | Types | `make types` | Incorrect types, and SQL that is built from variables |
 | Unit | `make unit` | Incorrect behavior in our own logic |
 | Semgrep | `make semgrep` | Dangerous code patterns |
+| Workflows | `make workflows` | Broken or unsafe settings in the pipeline files |
 | Secrets | `make secrets` | Passwords and keys in files or in the git history |
 | Audit | `make audit` | Libraries with known security holes |
 | Mutation | `make mutation` | Tests that pass when the code is incorrect |
@@ -83,6 +84,16 @@ These tests use only our Python code. They use no network and no database, thus 
 **Tool:** Semgrep, with the public rules for Python, security, GitHub Actions, and Docker Compose.
 
 It compares the code with known dangerous patterns, for example `eval()` or a shell command that contains user input. The rules come from the internet at each execution. Thus, a new rule can make this check red without a change to our code.
+
+### Workflows
+
+**Tools:** actionlint and zizmor.
+
+The pipeline files are code, and some jobs can write to the repository. Actionlint finds files that do not work, for example a job that waits for a job that does not exist. Zizmor finds files that are not safe, for example a job that has more access than it needs, or a checkout that keeps the access token.
+
+Zizmor operates at its strictest level. Thus, it also reports an unsafe setting that a person wrote on purpose. It ignores findings of low severity, because these are mostly about style.
+
+The two tools operate offline. They examine only our files, and not the code of the actions that we use.
 
 ### Secrets
 
@@ -135,6 +146,7 @@ A flaky test sometimes passes and sometimes fails with the same code. All test e
 | Coverage | Add a test for the lines in the report. Do not decrease the minimum. |
 | Flaky | Use the seed from the output again: `uv run pytest --randomly-seed=<seed>`. Repair the cause. |
 | Semgrep | Change the code. If the result is incorrect, add an ignore comment with the reason. |
+| Workflows | Correct the setting. If the result is incorrect, add an ignore comment with the reason. |
 | Secrets | **Replace the secret first.** After a push to a public repository, other persons can have it. Then remove it from the code. |
 | Audit | Update the library. If no repaired version is available, record the risk and the decision. |
 
@@ -175,10 +187,10 @@ The start of the merge title sets the next version. While the version is less th
 
 | Title starts with | Example: 0.4.0 becomes |
 |---|---|
-| `fix:` | 0.4.1 |
+| `fix:`, `perf:`, `docs:` | 0.4.1 |
 | `feat:` | 0.5.0 |
 | `feat!:` (a change that breaks existing use) | 0.5.0 |
-| `build:`, `ci:`, `test:` | No release |
+| `build:`, `ci:`, `test:`, `refactor:`, `chore:` | No release |
 
 The bot writes the version in `pyproject.toml`, `uv.lock`, and `.release-please-manifest.json`. Do not change these versions manually.
 
@@ -208,7 +220,6 @@ A quick check operates on each merge request. A slow check operates at night, so
 
 | Item | Purpose |
 |---|---|
-| Workflow scan | Finds unsafe settings in the pipeline files |
 | Automatic library updates | Opens a merge request when a library is old |
 | Signed builds | Shows that a build came from this repository |
 
