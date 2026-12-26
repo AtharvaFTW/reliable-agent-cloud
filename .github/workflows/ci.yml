@@ -69,3 +69,14 @@ jobs:
         with:
           version: "0.11.30"
       - run: make flaky
+
+  # The one check that the merge rule on GitHub requires.
+  all-passed:
+    name: all passed
+    if: always() # without this, a red check skips this job, and GitHub counts a skipped job as passed
+    needs: [check, with-postgres]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - if: needs.check.result != 'success' || needs.with-postgres.result != 'success'
+        run: exit 1
