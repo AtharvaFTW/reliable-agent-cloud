@@ -187,7 +187,7 @@ The start of the merge title sets the next version. While the version is less th
 
 | Title starts with | Example: 0.4.0 becomes |
 |---|---|
-| `fix:`, `perf:`, `docs:` | 0.4.1 |
+| `fix:`, `perf:`, `docs:`, `deps:` | 0.4.1 |
 | `feat:` | 0.5.0 |
 | `feat!:` (a change that breaks existing use) | 0.5.0 |
 | `build:`, `ci:`, `test:`, `refactor:`, `chore:` | No release |
@@ -195,6 +195,26 @@ The start of the merge title sets the next version. While the version is less th
 The bot writes the version in `pyproject.toml`, `uv.lock`, and `.release-please-manifest.json`. Do not change these versions manually.
 
 The bot uses the token that GitHub makes for each execution. Thus, we do not store a key that can write to the repository. For this reason, a person must start the checks on its merge requests.
+
+## Library updates
+
+**Tool:** Dependabot, with the settings in [dependabot.yml](../dependabot.yml).
+
+Each week it looks for newer versions and opens merge requests. All checks operate on them, and a person decides on the merge.
+
+| It updates | Merge requests | Title starts with | Release |
+|---|---|---|---|
+| Libraries that the product uses | One for each library | `deps:` | Yes |
+| Development tools in `pyproject.toml` | One for all | `build:` | No |
+| GitHub actions | One for all | `ci:` | No |
+
+It waits 7 days before it uses a new version. If an attacker changed a release, other persons probably find the problem in that time. Security updates do not wait.
+
+Dependabot cannot see these versions, thus a person must update them:
+
+- Semgrep, zizmor, actionlint, and Betterleaks in the `Makefile`
+- uv in `ci.yml`
+- Postgres in `compose.yaml`. A new major version cannot read the old data, thus it needs a plan.
 
 ## Safety of the pipeline
 
@@ -220,7 +240,6 @@ A quick check operates on each merge request. A slow check operates at night, so
 
 | Item | Purpose |
 |---|---|
-| Automatic library updates | Opens a merge request when a library is old |
 | Signed builds | Shows that a build came from this repository |
 
 When deployment is available, this document will also describe CD (continuous deployment).
