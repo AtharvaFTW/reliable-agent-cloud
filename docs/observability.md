@@ -17,7 +17,7 @@ For each run, you can answer these questions in one minute:
 | Purpose | The truth about each run | The condition of the system |
 | Location | Postgres | Grafana: logs, traces, metrics |
 | Can lose data | Never | Yes, a small quantity is acceptable |
-| Contains full prompts | Yes, with access control | No, only sizes, times, and IDs |
+| Contains full prompts | Yes, in `blobs`, with access control | No, only sizes, times, and IDs |
 | You use it to | Examine, continue, and copy a run | Find slow parts and failures |
 
 The command center reads the **event log**. The same log recovers a run after a crash. Thus, the screen cannot show a different story from what the system used.
@@ -38,7 +38,9 @@ The command center reads the **event log**. The same log recovers a run after a 
 **Each system event**
 
 - Run created, claimed, continued by a different worker, waiting, approved, cancelled, or complete.
-- Lease lost, late write refused, budget empty.
+- Budget empty.
+
+A worker that lost its lease cannot write to the event log. Thus, "lease lost" and "late write refused" go to the telemetry.
 
 If a worker dies during a model call, the log has a "started" event with no result. The command center shows this as **lost call**. The provider can charge for it, thus its reserved tokens stay in the budget.
 
@@ -91,14 +93,14 @@ The run timeline:
 
 ## Storage
 
-Each model call sends the full conversation again. If you store it each time, the log becomes very large. Thus, store each message one time in `blobs`, with its hash as the key. The event contains the list of hashes.
+Each model call sends the full conversation again. If you store it each time, the log becomes very large. Thus, store each message one time in `blobs`, with a keyed hash as the key. The event contains the list of hashes.
 
 Keys in `blobs` include the tenant. If two tenants could share a blob, one tenant could find out what the other tenant stored.
 
 ## Security
 
 - The command center uses the same login and roles as the API. A viewer cannot approve.
-- Remove secrets before the event is written. After that, it is too late, because the log does not change.
+- Remove secrets before the system saves a text. If a secret still gets through, replace it first, and then erase the text in `blobs`. The event stays.
 - Web pages and model output are untrusted. The command center shows them as text and never as HTML.
 - Record each time when a person approves, cancels, or copies a run.
 
