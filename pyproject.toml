@@ -1,0 +1,84 @@
+[project]
+name = "agentcloud"
+version = "0.1.0"
+description = "Run long AI agent jobs that survive machine failures"
+requires-python = ">=3.14"
+dependencies = [
+    "psycopg[binary]>=3.3.11",
+]
+
+[dependency-groups]
+dev = [
+    "coverage>=7.18.0",
+    "hypothesis>=6.179",
+    "import-linter>=2.18",
+    "mutmut>=3.10.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2",
+    "pytest-randomly>=5.1.0",
+    "pytest-repeat>=0.9.4",
+    "ruff>=0.17.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.30,<0.12"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["local", "web"]
+
+[tool.ruff.lint]
+select = ["ASYNC", "B", "DTZ", "E", "F", "I", "RUF", "S", "TID251", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/agentcloud/adapters/**" = ["TID251"]
+"tests/**" = ["S101", "TID251"]
+
+# Time, randomness and IDs come from ports, so tests can control them.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now".msg = "Use the Clock port."
+"time.monotonic".msg = "Use the Clock port."
+"time.time".msg = "Use the Clock port."
+"random".msg = "Use the Random port."
+"secrets".msg = "Use the Ids port."
+"uuid.uuid4".msg = "Use the Ids port."
+"uuid.uuid7".msg = "Use the Ids port."
+
+[tool.pyright]
+include = ["src", "scripts", "tests"]
+typeCheckingMode = "strict"
+
+[tool.pytest]
+testpaths = ["tests/unit"]
+pythonpath = ["."] # lets tests import scripts/
+strict = true
+
+[tool.coverage.run]
+branch = true
+source_pkgs = ["agentcloud"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+
+[tool.mutmut]
+source_paths = ["src/agentcloud/core/", "src/agentcloud/runtime/"]
+also_copy = ["src/agentcloud/", "scripts/"]
+
+[tool.importlinter]
+root_package = "agentcloud"
+
+# Top may import bottom, never the reverse. "|" means the modules may not import each other.
+[[tool.importlinter.contracts]]
+name = "Layers"
+type = "layers"
+containers = ["agentcloud"]
+exhaustive = true
+layers = [
+    "apps",
+    "api | runtime | adapters",
+    "ports | observability",
+    "core",
+]

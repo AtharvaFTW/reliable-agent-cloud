@@ -15,7 +15,7 @@ Google publishes its code and reliability practices. Anthropic publishes how it 
 ## Changes
 
 - One change has one topic. Google calls this a [small change list](https://google.github.io/eng-practices/review/developer/small-cls.html).
-- Use a pull request for each change. The build must be green before the merge.
+- Use a merge request for each change. The build must be green before the merge.
 - Read the full difference before the merge. Core code needs an independent review.
 - For a decision that is difficult to reverse, write a decision record of one page.
 
@@ -24,9 +24,9 @@ Google publishes its code and reliability practices. Anthropic publishes how it 
 | Type | What it uses | When |
 |---|---|---|
 | Unit | No network, disk, or real time | Each save. All tests complete in seconds. |
-| Integration | Real Postgres in a container | Each pull request |
+| Integration | Real Postgres in a container | Each merge request |
 | Chaos | Many processes, kills, network faults | Each night, and before each release |
-| Simulation | One process that controls time, network, and disk, from one seed | Each pull request with a small number of seeds. Each night with many. |
+| Simulation | One process that controls time, network, and disk, from one seed | Each merge request with a small number of seeds. Each night with many. |
 
 - Write the test first and see it fail.
 - Test the behavior, not the internal calls.
@@ -71,4 +71,4 @@ These rules come from the Anthropic posts about [managed agents](https://www.ant
 1. Its test passes, and the test failed before the change.
 2. `make check` is green.
 3. The trace command or the command center shows the new behavior.
-4. The pull request explains the design and the failure that it prevents.
+4. The merge request explains the design and the failure that it prevents.

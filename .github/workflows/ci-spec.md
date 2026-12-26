@@ -1,0 +1,166 @@
+# CI specification
+
+## TL;DR
+
+CI (continuous integration) examines each change on a clean machine. Nine checks operate at the same time, and each one finds a different type of problem. One more check operates only at night. You can start the same checks locally with `make`.
+
+The pipeline is in [ci.yml](ci.yml). The commands are in the [Makefile](../../Makefile).
+
+## The flow
+
+```text
+  change on your machine
+        |
+        |  make push (looks for secrets first)
+        v
+  push or merge request
+        |
+        v
+  +-----------------------------------------------------------+
+  | code only:      lint | types | unit | semgrep | secrets    |
+  |                 audit | mutation                           |
+  | with Postgres:  test-integration | coverage                |
+  +-----------------------------------------------------------+
+        |
+        v
+  all green: the change is ready for review and merge
+```
+
+The checks do not wait for each other. If one check fails, the others continue, so that one execution shows all the problems.
+
+## When it operates
+
+| Trigger | Why |
+|---|---|
+| Merge request (GitHub calls it a "pull request") | To find problems before they are in `main` |
+| Push to `main` | To make sure that `main` itself is healthy |
+| Each night at 02:17 UTC | New security holes appear in libraries without a change from us. The slow flaky check also operates then. |
+
+## The checks
+
+| Check | Command | It finds |
+|---|---|---|
+| Lint | `make lint` | Incorrect layout, probable bugs, forbidden imports |
+| Types | `make types` | Incorrect types, and SQL that is built from variables |
+| Unit | `make unit` | Incorrect behavior in our own logic |
+| Semgrep | `make semgrep` | Dangerous code patterns |
+| Secrets | `make secrets` | Passwords and keys in files or in the git history |
+| Audit | `make audit` | Libraries with known security holes |
+| Mutation | `make mutation` | Tests that pass when the code is incorrect |
+| Integration | `make up`, then `make test-integration` | Differences between our code and a real Postgres |
+| Coverage | `make up`, then `make coverage` | Code that no test runs |
+| Flaky (night only) | `make flaky` | Tests that pass or fail by chance |
+
+`make check` starts all the checks that need no database. `make push` looks for secrets and then pushes the branch. It refuses to push from `main`. Only this check is necessary before a push: CI can find all other problems later, but in a public repository a secret is visible immediately.
+
+### Lint
+
+**Tools:** Ruff and import-linter.
+
+Ruff examines layout and probable bugs. It also refuses direct calls to the clock, to random values, and to ID functions outside `adapters/`. These values come from ports, so that tests can control them.
+
+Import-linter protects the order of the modules. For example, `core` cannot import `adapters`. See [architecture.md](../../docs/architecture.md#dependency-rules).
+
+### Types
+
+**Tool:** Pyright in strict mode.
+
+Each function has types, and each type must be correct. The database driver accepts only fixed SQL text. Thus, a query that is built from user input fails this check.
+
+### Unit
+
+**Tool:** pytest.
+
+These tests use only our Python code. They use no network and no database, thus they complete in less than one second.
+
+### Semgrep
+
+**Tool:** Semgrep, with the public rules for Python, security, GitHub Actions, and Docker Compose.
+
+It compares the code with known dangerous patterns, for example `eval()` or a shell command that contains user input. The rules come from the internet at each execution. Thus, a new rule can make this check red without a change to our code.
+
+### Secrets
+
+**Tool:** Betterleaks.
+
+It examines the full git history and also the files that are not committed. If you delete a secret in a later commit, the secret is still in the history, and this check still fails.
+
+The scanner has no network access, thus it cannot send a secret to a different system.
+
+### Audit
+
+**Tool:** `uv audit`.
+
+It compares each version in `uv.lock` with a public list of known security holes.
+
+### Integration
+
+**Tools:** pytest and Docker Compose.
+
+It starts the same Postgres version that developers use, waits until it is ready, and then does the tests. If a test fails, the log of the database is in the output.
+
+### Mutation
+
+**Tool:** mutmut.
+
+It changes our code on purpose, for example `>=` to `>`, and then starts the unit tests. If all tests still pass, they do not protect that line. The tool itself always reports success. Thus, [check_mutants.py](../../scripts/check_mutants.py) reads the result and makes the check red.
+
+It examines only `core` and `runtime`, because these modules contain the rules and need no database.
+
+### Coverage
+
+**Tool:** coverage.py.
+
+It starts the unit tests and the integration tests, and records each line and each branch that they use. The minimum is 90% for the full project. Coverage shows that a line was used. It does not show that a test examined the result. Mutation tests do that.
+
+### Flaky
+
+**Tools:** pytest-randomly and pytest-repeat.
+
+A flaky test sometimes passes and sometimes fails with the same code. All test executions use a random order, which finds tests that depend on a different test. At night, each unit test also operates 100 times, which finds tests that fail only occasionally.
+
+## When a check is red
+
+| Check | What to do |
+|---|---|
+| Lint | Start `make fmt`. It corrects the layout and simple problems. For a forbidden import, move the code or add a port. |
+| Types | Correct the type. Do not hide the error with an ignore comment. |
+| Unit, integration | Find the cause. Do not change an expected result to agree with incorrect output. |
+| Mutation | See the change with `uv run mutmut results` and `uv run mutmut show <name>`. Add a test that finds it. |
+| Coverage | Add a test for the lines in the report. Do not decrease the minimum. |
+| Flaky | Use the seed from the output again: `uv run pytest --randomly-seed=<seed>`. Repair the cause. |
+| Semgrep | Change the code. If the result is incorrect, add an ignore comment with the reason. |
+| Secrets | **Replace the secret first.** After a push to a public repository, other persons can have it. Then remove it from the code. |
+| Audit | Update the library. If no repaired version is available, record the risk and the decision. |
+
+## Safety of the pipeline
+
+The pipeline itself is a target for attackers. These rules protect it:
+
+- **Read-only access.** The jobs can read the code and cannot change it.
+- **Fixed versions.** Each GitHub action is pinned to a commit, because a tag can move to different code. The tools also have fixed versions.
+- **No stored login.** The checkout step does not keep the access token.
+- **Locked libraries.** The build fails if `uv.lock` does not agree with `pyproject.toml`.
+- **Time limits.** Each job stops after 10 minutes. The night job stops after 30 minutes.
+- **No old executions.** A new push stops the execution of the previous push.
+
+## How to add a check
+
+1. Add a command to the `Makefile`, and add it to `make check` if it is quick.
+2. Show that it can fail. Add a problem on purpose, see the check become red, and remove the problem.
+3. Add its name to the list in `ci.yml`.
+4. Add it to this document.
+
+A quick check operates on each merge request. A slow check operates at night, so that nobody waits for it.
+
+## Not in place yet
+
+| Item | Purpose |
+|---|---|
+| Merge rule | GitHub refuses a merge while a check is red |
+| Workflow scan | Finds unsafe settings in the pipeline files |
+| Automatic library updates | Opens a merge request when a library is old |
+| Automatic releases | Writes the version number and the changelog |
+| Signed builds | Shows that a build came from this repository |
+
+When deployment is available, this document will also describe CD (continuous deployment).

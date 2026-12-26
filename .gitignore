@@ -36,6 +36,7 @@ node_modules/
 *.sqlite-shm
 *.sqlite-wal
 test-results/
+mutants/
 
 # Terraform. Keep .terraform.lock.hcl in git.
 .terraform/
