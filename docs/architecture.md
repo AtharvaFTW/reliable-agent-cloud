@@ -133,7 +133,7 @@ The risk is that new code can read old history incorrectly, with no error. Versi
 |---|---|
 | Language and packages | Python 3.14, uv |
 | API | FastAPI, Pydantic |
-| Database | Postgres, asyncpg, SQL by hand, dbmate for migrations |
+| Database | Postgres, psycopg, SQL by hand, dbmate for migrations |
 | Checks | ruff, pyright (strict), pytest, Hypothesis, import-linter |
 | Models | Scripted fake model for tests, qwen3.5:4b on Ollama for real runs |
 | Login | Keycloak in a container |
