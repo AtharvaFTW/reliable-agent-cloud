@@ -23,10 +23,15 @@ The pipeline is in [ci.yml](ci.yml). The commands are in the [Makefile](../../Ma
   +-----------------------------------------------------------+
         |
         v
-  all green: the change is ready for review and merge
+  all passed: red if any check above is not green
+        |
+        v
+  the change is ready for review and merge
 ```
 
 The checks do not wait for each other. If one check fails, the others continue, so that one execution shows all the problems.
+
+The last job, `all passed`, waits for all of them and gives one result. GitHub needs to require only this job before a merge, thus the merge rule does not change when we add a check. The job always operates, also after a failure. If it did not, GitHub would skip it, and GitHub counts a skipped job as passed.
 
 ## When it operates
 
@@ -148,7 +153,7 @@ The pipeline itself is a target for attackers. These rules protect it:
 
 1. Add a command to the `Makefile`, and add it to `make check` if it is quick.
 2. Show that it can fail. Add a problem on purpose, see the check become red, and remove the problem.
-3. Add its name to the list in `ci.yml`.
+3. Add its name to the list in `ci.yml`. If you add a new job and not only a name, also add the job to `needs` and to the condition in `all-passed`.
 4. Add it to this document.
 
 A quick check operates on each merge request. A slow check operates at night, so that nobody waits for it.
