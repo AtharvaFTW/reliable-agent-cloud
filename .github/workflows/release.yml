@@ -1,0 +1,24 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {} # nothing by default, the job below asks for what it needs
+
+concurrency:
+  group: release # one at a time, so two merges cannot make two releases
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # This is the only job that can write to the repository.
+    permissions:
+      contents: write # push its branch, create the tag and the release
+      pull-requests: write # open the merge request
+      issues: write # label it
+    steps:
+      # Reads release-please-config.json and .release-please-manifest.json.
+      # Pinned to a commit, because a tag can be moved to different code.
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
