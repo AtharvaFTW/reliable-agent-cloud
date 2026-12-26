@@ -4,7 +4,7 @@
 
 CI (continuous integration) examines each change on a clean machine. Nine checks operate at the same time, and each one finds a different type of problem. One more check operates only at night. You can start the same checks locally with `make`.
 
-The pipeline is in [ci.yml](ci.yml). The commands are in the [Makefile](../../Makefile).
+The pipeline is in [ci.yml](ci.yml). The commands are in the [Makefile](../../Makefile). The release bot is in [release.yml](release.yml).
 
 ## The flow
 
@@ -138,15 +138,61 @@ A flaky test sometimes passes and sometimes fails with the same code. All test e
 | Secrets | **Replace the secret first.** After a push to a public repository, other persons can have it. Then remove it from the code. |
 | Audit | Update the library. If no repaired version is available, record the risk and the decision. |
 
+## The merge rule
+
+The ruleset `protect-main` on GitHub protects `main`. It applies to all persons, also to the owner of the repository.
+
+| Rule | It prevents |
+|---|---|
+| Each change needs a merge request | A direct push to `main` |
+| `all passed` must be green | A merge while a check is red |
+| No force push | A change to the history of `main` |
+| No deletion | The loss of `main` |
+
+GitHub finds the job by its name. If you change the name `all passed` in `ci.yml`, change it in the ruleset also. If you do not, GitHub waits for the old name and refuses each merge.
+
+If `main` is red after a merge, GitHub does not undo the merge. Revert the change with a new merge request first, and then find the cause.
+
+## Releases
+
+**Tool:** release-please.
+
+```text
+  merge of a feat or fix change
+        |
+        v
+  the bot opens a merge request: new version and changelog
+        |
+        |  a person selects "Approve workflows to run", and the checks start
+        v
+  merge of that merge request
+        |
+        v
+  the bot makes the tag and the GitHub release
+```
+
+The start of the merge title sets the next version. While the version is less than 1.0.0:
+
+| Title starts with | Example: 0.4.0 becomes |
+|---|---|
+| `fix:` | 0.4.1 |
+| `feat:` | 0.5.0 |
+| `feat!:` (a change that breaks existing use) | 0.5.0 |
+| `build:`, `ci:`, `test:` | No release |
+
+The bot writes the version in `pyproject.toml`, `uv.lock`, and `.release-please-manifest.json`. Do not change these versions manually.
+
+The bot uses the token that GitHub makes for each execution. Thus, we do not store a key that can write to the repository. For this reason, a person must start the checks on its merge requests.
+
 ## Safety of the pipeline
 
 The pipeline itself is a target for attackers. These rules protect it:
 
-- **Read-only access.** The jobs can read the code and cannot change it.
+- **Read-only access.** The check jobs can read the code and cannot change it. Only the release job can write, and it does not start our code.
 - **Fixed versions.** Each GitHub action is pinned to a commit, because a tag can move to different code. The tools also have fixed versions.
 - **No stored login.** The checkout step does not keep the access token.
 - **Locked libraries.** The build fails if `uv.lock` does not agree with `pyproject.toml`.
-- **Time limits.** Each job stops after 10 minutes. The night job stops after 30 minutes.
+- **Time limits.** Each check stops after 10 minutes or less. The night job stops after 30 minutes.
 - **No old executions.** A new push stops the execution of the previous push.
 
 ## How to add a check
@@ -162,10 +208,8 @@ A quick check operates on each merge request. A slow check operates at night, so
 
 | Item | Purpose |
 |---|---|
-| Merge rule | GitHub refuses a merge while a check is red |
 | Workflow scan | Finds unsafe settings in the pipeline files |
 | Automatic library updates | Opens a merge request when a library is old |
-| Automatic releases | Writes the version number and the changelog |
 | Signed builds | Shows that a build came from this repository |
 
 When deployment is available, this document will also describe CD (continuous deployment).
