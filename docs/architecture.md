@@ -73,13 +73,15 @@ docs/
 |---|---|
 | tenants, api_keys, members | Customers, hashed keys, and roles |
 | runs | Status, harness version, `next_seq`, `lease_epoch`, and parent run for copies |
-| events | `(run_id, seq)`, type, and data. Append-only. |
-| blobs | Large text, for example prompts. The key is the hash of the content. |
+| events | `(run_id, seq)`, type, and data. Append-only. For text, only its hash. |
+| blobs | All text from persons, models, and tools. The key is the tenant and a keyed hash of the text. |
 | queue | Run, ready time, lease end, worker, and epoch |
 | effects | Intent, idempotency key, status, and result |
 | budgets | Limit, reserved, and used tokens |
 
-Steps are not a separate table. They are pairs of events: one "started" event and one result event.
+**Why:** an event can never change. If a secret gets into a text, an administrator can erase the text in `blobs`, and the event stays. The hash needs a secret key. Without that key, nobody can guess an erased text from its hash.
+
+Steps are not a separate table. Each attempt of a step has a "started" event. A step has a maximum of one result event.
 
 ### Sequence numbers
 
@@ -111,13 +113,14 @@ A separate asyncio task sends the heartbeat. Code that blocks the event loop als
 | The worker stops | What the next worker does |
 |---|---|
 | Before 1 | Starts the step again |
-| Between 1 and 2 | Calls with the same key |
-| Between 2 and 3 | Calls with the same key. The service returns the first result. |
+| Between 1 and 3 | Cannot know if the call occurred. If the service still remembers the key, it calls with the same key. If not, the result is **unknown**. |
 | After 3 | Uses the recorded result |
 
 The key comes from the run and the step, not from the text of the model. After a restart, a model can write different text.
 
-Some services do not accept a key. Then a lost result is **unknown**. The system reads the external state. If it cannot, it stops the run and asks a human. No software can make this case fully safe.
+If a person starts a dead-letter run again, the system makes a new run. An intent without a result keeps its old key. With a new key, the service could do the effect a second time.
+
+Some services do not accept a key, and others forget it, for example after 24 hours. Then a lost result is **unknown**, and the system does not call again. The system reads the external state. If it cannot, it stops the run and asks a human. No software can make this case fully safe.
 
 Commands in the sandbox are different. The sandbox has no network and is disposable, thus the system can do them again in a new sandbox.
 
