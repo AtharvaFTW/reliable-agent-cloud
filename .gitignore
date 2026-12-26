@@ -1,0 +1,59 @@
+# Secrets. Commit .env.example only.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+
+# Python tool caches
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.import_linter_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Web
+node_modules/
+.next/
+.vercel/
+*.tsbuildinfo
+
+# Local data and test results
+.data/
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+test-results/
+
+# Terraform. Keep .terraform.lock.hcl in git.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+
+# Logs
+*.log
+
+# Editor and system
+.DS_Store
+.idea/
+.vscode/
+
+# Claude Code personal settings
+.claude/settings.local.json
+CLAUDE.local.md
+.claude
+local
