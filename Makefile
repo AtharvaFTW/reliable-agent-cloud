@@ -6,7 +6,7 @@ ACTIONLINT := rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d352
 BETTERLEAKS := ghcr.io/betterleaks/betterleaks:v2.0.3@sha256:71cbc4c4a4e5778ee99f178c0ddd1cfd5c7df2619c95b159fe3514e0dab27cf3
 SCAN_SECRETS := docker run --rm --network none -v "$(CURDIR):/repo:ro" -w /repo \
 	-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
-	$(BETTERLEAKS)
+	$(BETTERLEAKS) --config .betterleaks.toml
 
 check: lint types unit semgrep workflows secrets audit mutation ## Everything that must be green before a merge
 
@@ -32,6 +32,7 @@ workflows: ## Broken or unsafe settings in the GitHub workflow files
 	uvx $(ZIZMOR) --offline --no-progress --strict-collection --persona auditor --min-severity medium .github
 
 secrets: ## Passwords and keys, in the full history and in files not committed yet
+	$(SCAN_SECRETS) config check .betterleaks.toml
 	$(SCAN_SECRETS) git . --redact --no-banner
 	$(SCAN_SECRETS) $$(ls -d $$(git ls-files -co --exclude-standard) 2>/dev/null) --redact --no-banner
 

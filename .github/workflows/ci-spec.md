@@ -101,6 +101,8 @@ The two tools operate offline. They examine only our files, and not the code of 
 
 It examines the full git history and also the files that are not committed. If you delete a secret in a later commit, the secret is still in the history, and this check still fails.
 
+The default rules find only text that seems random. Thus, `.betterleaks.toml` adds a rule for a simple password in SQL. The rule has its own tests, and `make secrets` starts them first.
+
 The scanner has no network access, thus it cannot send a secret to a different system.
 
 ### Audit

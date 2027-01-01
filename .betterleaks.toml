@@ -1,0 +1,19 @@
+# The default rules look for passwords that seem random. This rule also finds a simple one in SQL.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "password-in-sql"
+description = "A password in SQL. Use a psql variable instead, for example :'password'."
+regex = '''(?i)\bpassword\s+\x27([^\x27]+)\x27''' # \x27 is a single quote
+keywords = ["password"]
+
+[[rules.tests]]
+name = "a simple password"
+input = "alter role app password 'sunflower42';"
+expect = [{ secret = "sunflower42" }]
+
+[[rules.tests]]
+name = "a variable"
+input = "alter role app password :'password';"
+expect = []
