@@ -101,6 +101,8 @@ The two tools operate offline. They examine only our files, and not the code of 
 
 It examines the full git history and also the files that are not committed. If you delete a secret in a later commit, the secret is still in the history, and this check still fails.
 
+The default rules find only text that seems random. Thus, `.betterleaks.toml` adds a rule for a simple password in SQL. The rule has its own tests, and `make secrets` starts them first.
+
 The scanner has no network access, thus it cannot send a secret to a different system.
 
 ### Audit
@@ -114,6 +116,8 @@ It compares each version in `uv.lock` with a public list of known security holes
 **Tools:** pytest and Docker Compose.
 
 It starts the same Postgres version that developers use, waits until it is ready, and then does the tests. If a test fails, the log of the database is in the output.
+
+The migrations build a database one time, and each test gets its own copy. One test also runs all migrations up and then down.
 
 ### Mutation
 
@@ -210,11 +214,12 @@ Each week it looks for newer versions and opens merge requests. All checks opera
 
 It waits 7 days before it uses a new version. If an attacker changed a release, other persons probably find the problem in that time. Security updates do not wait.
 
-Dependabot cannot see these versions, thus a person must update them:
+A person must update these versions:
 
 - Semgrep, zizmor, actionlint, and Betterleaks in the `Makefile`
 - uv in `ci.yml`
 - Postgres in `compose.yaml`. A new major version cannot read the old data, thus it needs a plan.
+- dbmate in `compose.yaml`. Dependabot cannot see the age of its releases, thus it cannot wait 7 days.
 
 ## Safety of the pipeline
 

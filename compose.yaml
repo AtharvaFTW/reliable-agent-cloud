@@ -7,6 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?missing, see .env.example}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing, see .env.example}
       POSTGRES_DB: ${POSTGRES_DB:?missing, see .env.example}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?missing, see .env.example} # for scripts/app_login.sql
     ports:
       - "127.0.0.1:5432:5432" # reachable from this machine only
     volumes:
@@ -17,6 +18,16 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+
+  # Runs the files in migrations/. Start it with `make migrate`.
+  dbmate:
+    image: ghcr.io/amacneil/dbmate:2.39.0@sha256:cf738768465232029c7f74bf0512f8e7d3a50e074ee59dcdc36843b5916b46a4
+    profiles: [tools] # `make up` leaves it alone
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${MIGRATE_DB:-${POSTGRES_DB}}?sslmode=disable
+      DBMATE_NO_DUMP_SCHEMA: "true"
+    volumes:
+      - ./migrations:/db/migrations:ro
 
 volumes:
   postgres-data:
