@@ -212,11 +212,12 @@ Each week it looks for newer versions and opens merge requests. All checks opera
 
 It waits 7 days before it uses a new version. If an attacker changed a release, other persons probably find the problem in that time. Security updates do not wait.
 
-Dependabot cannot see these versions, thus a person must update them:
+A person must update these versions:
 
 - Semgrep, zizmor, actionlint, and Betterleaks in the `Makefile`
 - uv in `ci.yml`
 - Postgres in `compose.yaml`. A new major version cannot read the old data, thus it needs a plan.
+- dbmate in `compose.yaml`. Dependabot cannot see the age of its releases, thus it cannot wait 7 days.
 
 ## Safety of the pipeline
 

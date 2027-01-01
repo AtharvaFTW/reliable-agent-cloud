@@ -1,4 +1,4 @@
-.PHONY: check lint types unit semgrep workflows secrets audit mutation flaky push not-on-main fmt up down test-integration coverage test-chaos
+.PHONY: check lint types unit semgrep workflows secrets audit mutation flaky push not-on-main fmt up down migrate test-integration coverage test-chaos
 
 SEMGREP := semgrep@1.190.0
 ZIZMOR := zizmor@1.33.1
@@ -61,13 +61,18 @@ fmt: ## Fix formatting and simple lint errors
 
 # Only runs when .env is missing, so it never overwrites your values.
 .env:
-	sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$$(openssl rand -hex 16)/" .env.example > .env
+	sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$$(openssl rand -hex 16)/" \
+	    -e "s/^APP_DB_PASSWORD=.*/APP_DB_PASSWORD=$$(openssl rand -hex 16)/" .env.example > .env
 
 up: .env ## Start local services and wait until they are ready
 	docker compose up -d --wait
+	docker compose exec -T postgres sh -c 'psql -qX -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < scripts/app_login.sql
 
 down: ## Stop local services, keep the data
 	docker compose down
+
+migrate: .env ## Run the migrations that this database does not have yet
+	docker compose run --rm dbmate migrate
 
 test-integration: .env ## Tests that need `make up`
 	uv run --env-file .env pytest tests/integration
