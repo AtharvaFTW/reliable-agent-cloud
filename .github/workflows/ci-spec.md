@@ -117,6 +117,8 @@ It compares each version in `uv.lock` with a public list of known security holes
 
 It starts the same Postgres version that developers use, waits until it is ready, and then does the tests. If a test fails, the log of the database is in the output.
 
+The migrations build a database one time, and each test gets its own copy. One test also runs all migrations up and then down.
+
 ### Mutation
 
 **Tool:** mutmut.
