@@ -17,7 +17,7 @@ A worker reads the log, does the next step, and writes the result to the log. If
         v                               v
   +---------------------------------------------------+
   | Postgres                                          |
-  | runs | events | blobs | queue | effects | budgets |
+  | tenants | runs | events | blobs                   |
   +---------------------------------------------------+
         ^  claim, heartbeat             ^  append events
         |                               |
@@ -71,13 +71,12 @@ docs/
 
 | Table | Contents |
 |---|---|
-| tenants, api_keys, members | Customers, hashed keys, and roles |
-| runs | Status, harness version, `next_seq`, `lease_epoch`, and parent run for copies |
-| events | `(run_id, seq)`, type, and data. Append-only. For text, only its hash. |
+| tenants | Customers. Planned: `api_keys` with hashed keys, and `members` with roles. |
+| runs | Status and harness version. Also the queue (`ready_at`, `worker`, `lease_epoch`), the budget (`token_limit`, `tokens_taken`), and the next event number (`next_seq`). Planned: the parent run for copies. |
+| events | `(run_id, seq)`, type, step, attempt, and data. Append-only. For text, only its hash. An intent also has its idempotency key. |
 | blobs | All text from persons, models, and tools. The key is the tenant and a keyed hash of the text. |
-| queue | Run, ready time, lease end, worker, and epoch |
-| effects | Intent, idempotency key, status, and result |
-| budgets | Limit, reserved, and used tokens |
+
+The queue, the intents, and the budgets do not have their own tables. Each fact is in one place, thus two tables cannot disagree. The status and the token total repeat the log, because a check can read only one row. They change in the same transaction as the event.
 
 **Why:** an event can never change. If a secret gets into a text, an administrator can erase the text in `blobs`, and the event stays. The hash needs a secret key. Without that key, nobody can guess an erased text from its hash.
 
@@ -89,9 +88,23 @@ Each writer locks the row of the run, takes `next_seq`, and appends the event in
 
 **Why:** with one global counter, transaction 6 can become visible before transaction 5. A client that reads "all after 6" then loses event 5.
 
+### Queue
+
+The queue is a part of `runs`. From the time `ready_at`, a worker can take the run. A claim moves `ready_at` ahead, for example 30 seconds, and each heartbeat moves it again. If the worker dies, the time ends and a different worker takes the run.
+
+A run that sleeps has a `ready_at` in the future. A completed run has none. Postgres refuses an active run without `ready_at`, thus the system cannot lose a run.
+
+**Why:** with a separate table, a run could exist without its row in the queue. Then no worker finds it.
+
 ### Time
 
-The database clock decides when a lease or a timer ends. Worker clocks can be incorrect. SQL code uses the function `app_now()`. In tests, `app_now()` returns a time that the test sets.
+The database clock decides when a lease or a timer ends. Worker clocks can be incorrect. SQL code uses the function `app_now()`. A test replaces the function in its own database. The application cannot change it.
+
+### Tenants
+
+Each query works for one tenant. The application sets `app.tenant_id` at the start of each transaction, and Postgres hides the rows of all other tenants. This is row-level security. A query without a tenant fails.
+
+The application has its own login, because an administrator ignores this filter. Queries also have the tenant in the `WHERE` clause, so that Postgres finds the rows quickly.
 
 ## How a worker does a step
 
@@ -106,7 +119,7 @@ A separate asyncio task sends the heartbeat. Code that blocks the event loop als
 
 ## How the system prevents double effects
 
-1. Record the **intent**, with one idempotency key.
+1. Append the **intent** to the log. Postgres makes its idempotency key from the run and the step.
 2. Call the external service with that key.
 3. Record the result.
 
